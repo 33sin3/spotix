@@ -1,13 +1,3 @@
-"""
-Spotix
-------
-Created by 33sin3 - https://github.com/33sin3
-
-If you obtained this file from a source other than the author's GitHub,
-or paid for it, something is wrong: this project is free and open-source.
-Contact on Discord: 3sin3
-"""
-
 import os
 import random
 import secrets
@@ -23,6 +13,9 @@ CREDIT = "created by https://github.com/33sin3"
 CREDIT_NOTE = "got this elsewhere or paid for it? hit me up on Discord: 3sin3"
 
 CHARS = string.ascii_uppercase
+MAX_CODES = 1000
+PAGE_SIZE = 8
+MAX_SHOWN = 25
 HISTORY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spotix_history.txt")
 URL = ("https://www.spotify.com/{country}/premium/?utm_campaign=end-of-offer"
        "&utm_medium=ppt&utm_source=web&code={code}")
@@ -36,11 +29,12 @@ FONT = {
     "X": ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"],
 }
 
+
 def rgb(r, g, b):
     return f"\033[38;2;{r};{g};{b}m"
 
+
 def build_logo_grid():
-    """Returns a grid where 2 = fill pixel, 1 = outline pixel, 0 = empty."""
     word = "SPOTIX"
     rows = 7
     raw_rows = ["" for _ in range(rows)]
@@ -57,7 +51,6 @@ def build_logo_grid():
         for c in range(cols):
             if raw_rows[r][c] == "#":
                 grid[r][c] = 2
-    # outline: only 4-directional neighbors, for a clean (not checkered) edge
     for r in range(rows):
         for c in range(cols):
             if grid[r][c] != 0:
@@ -69,7 +62,9 @@ def build_logo_grid():
                     break
     return grid, rows, cols
 
+
 LOGO_GRID, LOGO_ROWS, LOGO_COLS = build_logo_grid()
+
 
 def render_logo(brightness=1.0):
     lines = []
@@ -87,6 +82,7 @@ def render_logo(brightness=1.0):
                 line += "  "
         lines.append(line)
     return lines
+
 
 COUNTRY_DATA = """
 af:Afghanistan;al:Albania;dz:Algeria;as:American Samoa;ad:Andorra;ao:Angola;ai:Anguilla;aq:Antarctica;
@@ -132,8 +128,8 @@ COUNTRIES = sorted(
 
 BOX_WIDTH = 56
 
+
 def open_in_cmd():
-    """On Windows, relaunch this script inside a new CMD window."""
     if os.name != "nt" or "--child" in sys.argv:
         return False
     python = sys.executable.replace("pythonw.exe", "python.exe")
@@ -142,9 +138,26 @@ def open_in_cmd():
                      creationflags=subprocess.CREATE_NEW_CONSOLE)
     return True
 
+
 def clear():
-    os.system("cls" if os.name == "nt" else "clear")
-    print(GREEN, end="")
+    sys.stdout.write("\033[H\033[J" + GREEN)
+    sys.stdout.flush()
+
+
+def draw(text):
+    sys.stdout.write("\033[H" + GREEN + text.replace("\n", "\033[K\n") + "\033[K\033[J")
+    sys.stdout.flush()
+
+
+def hide_cursor():
+    sys.stdout.write("\033[?25l")
+    sys.stdout.flush()
+
+
+def show_cursor():
+    sys.stdout.write("\033[?25h")
+    sys.stdout.flush()
+
 
 def type_line(text, color=GREEN, delay=0.012):
     print(color, end="")
@@ -152,6 +165,7 @@ def type_line(text, color=GREEN, delay=0.012):
         print(char, end="", flush=True)
         time.sleep(delay)
     print(RESET)
+
 
 def loading_bar(width=30):
     print()
@@ -165,8 +179,8 @@ def loading_bar(width=30):
         time.sleep(0.02)
     print()
 
+
 def animate_logo():
-    """Waterfall effect: columns cascade top-to-bottom, left-to-right."""
     col_delay = 3
     flicker_chars = "01#%&*+=~<>"
     start_frame = [c * col_delay for c in range(LOGO_COLS)]
@@ -195,50 +209,67 @@ def animate_logo():
                 else:
                     line += "  "
             lines.append(line)
-        clear()
-        print("\n\n" + "\n".join(lines))
+        draw("\n\n" + "\n".join(lines))
         time.sleep(0.018)
-    # quick pulse flourish once settled
     for _ in range(2):
-        clear(); print("\n\n" + "\n".join(render_logo(1.3))); time.sleep(0.07)
-        clear(); print("\n\n" + "\n".join(render_logo(1.0))); time.sleep(0.09)
+        draw("\n\n" + "\n".join(render_logo(1.3)))
+        time.sleep(0.07)
+        draw("\n\n" + "\n".join(render_logo(1.0)))
+        time.sleep(0.09)
+
 
 def startup():
     clear()
-    animate_logo()
-    print()
-    type_line(CREDIT, DIM_GREEN)
-    type_line(CREDIT_NOTE, DIM_GREEN)
-    loading_bar()
-    time.sleep(0.35)
+    hide_cursor()
+    try:
+        animate_logo()
+        print("\n")
+        type_line(CREDIT, DIM_GREEN)
+        type_line(CREDIT_NOTE, DIM_GREEN)
+        loading_bar()
+        time.sleep(0.35)
+    finally:
+        show_cursor()
+
+
+def header_text(title):
+    return ("\n" + "\n".join(render_logo(1.0)) + "\n"
+            + f"{DIM_GREEN}{CREDIT}{RESET}\n"
+            + f"\n--- {title} ---\n\n")
+
 
 def header(title):
-    clear()
-    print()
-    print("\n".join(render_logo(1.0)))
-    print(f"{DIM_GREEN}{CREDIT}{RESET}")
-    print(f"\n--- {title} ---\n")
+    draw(header_text(title))
+
 
 def fade_out():
-    for level in range(100, -1, -4):
-        clear()
-        print("\n\n" + "\n".join(render_logo(level / 100)))
-        time.sleep(0.04)
+    hide_cursor()
+    try:
+        for level in range(100, -1, -4):
+            draw("\n\n" + "\n".join(render_logo(level / 100)))
+            time.sleep(0.04)
+    finally:
+        show_cursor()
     clear()
     print(RESET, end="")
+
 
 def box_top():
     return f"{GREEN}┌{'─' * (BOX_WIDTH - 2)}┐{RESET}"
 
+
 def box_mid():
     return f"{GREEN}├{'─' * (BOX_WIDTH - 2)}┤{RESET}"
+
 
 def box_bottom():
     return f"{GREEN}└{'─' * (BOX_WIDTH - 2)}┘{RESET}"
 
+
 def box_line(content=""):
     content = content[:BOX_WIDTH - 4]
     return f"{GREEN}│ {content.ljust(BOX_WIDTH - 4)} │{RESET}"
+
 
 def filter_countries(query):
     q = query.strip().lower()
@@ -246,63 +277,69 @@ def filter_countries(query):
         return COUNTRIES
     return [c for c in COUNTRIES if q in c[0].lower() or q == c[1]]
 
+
 def draw_country_box(query, caret_on=True):
     matches = filter_countries(query)
-    header("Select a country")
     caret = "█" if caret_on else " "
-    print(box_top())
-    print(box_line(f"Search: {query}{caret}"))
-    print(box_mid())
-    page = matches[:12]
+    rows = [box_top(), box_line(f"Search: {query}{caret}"), box_mid()]
+    page = matches[:PAGE_SIZE]
     if not page:
-        print(box_line("No matches found"))
+        rows.append(box_line("No matches found"))
     for i, (name, code) in enumerate(page, 1):
-        print(box_line(f"{i:>2}. {name} ({code})"))
-    if len(matches) > 12:
-        print(box_line(f"...and {len(matches) - 12} more - refine search"))
-    print(box_mid())
-    print(box_line("Type to search  |  Enter: select number"))
-    print(box_line("Backspace: delete  |  Esc: back"))
-    print(box_bottom())
+        rows.append(box_line(f"{i:>2}. {name} ({code})"))
+    if len(matches) > PAGE_SIZE:
+        rows.append(box_line(f"...and {len(matches) - PAGE_SIZE} more - refine search"))
+    rows += [box_mid(),
+             box_line("Type to search  |  Enter: select number"),
+             box_line("Backspace: delete  |  Esc: back"),
+             box_bottom()]
+    draw(header_text("Select a country") + "\n".join(rows) + "\n")
     return matches
+
 
 def choose_country_live():
     import msvcrt
     query = ""
     blink = True
-    while True:
-        matches = draw_country_box(query, blink)
-        key = None
-        start = time.time()
-        while time.time() - start < 0.4:
-            if msvcrt.kbhit():
-                key = msvcrt.getch()
-                break
-            time.sleep(0.02)
-        if key is None:
-            blink = not blink
-            continue
-        if key == b"\r":
-            q = query.strip()
-            if q.isdecimal() and 1 <= int(q) <= len(matches):
-                return tuple(matches[int(q) - 1])
-            if len(matches) == 1:
-                return tuple(matches[0])
-            continue
-        if key == b"\x1b":
-            return None
-        if key == b"\x08":
-            query = query[:-1]
-            continue
-        if key in (b"\x00", b"\xe0"):
-            msvcrt.getch()
-            continue
-        try:
-            ch = key.decode("utf-8")
-        except UnicodeDecodeError:
-            continue
-        if ch.isprintable():
-            query += ch
+    hide_cursor()
+    try:
+        while True:
+            matches = draw_country_box(query, blink)
+            key = None
+            start = time.time()
+            while time.time() - start < 0.5:
+                if msvcrt.kbhit():
+                    key = msvcrt.getch()
+                    break
+                time.sleep(0.01)
+            if key is None:
+                blink = not blink
+                continue
+            blink = True
+            if key == b"\r":
+                q = query.strip()
+                if q.isdecimal() and 1 <= int(q) <= len(matches):
+                    return tuple(matches[int(q) - 1])
+                if len(matches) == 1:
+                    return tuple(matches[0])
+                continue
+            if key == b"\x1b":
+                return None
+            if key == b"\x08":
+                query = query[:-1]
+                continue
+            if key in (b"\x00", b"\xe0"):
+                msvcrt.getch()
+                continue
+            try:
+                ch = key.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            if ch.isprintable():
+                query += ch
+    finally:
+        show_cursor()
+
 
 def choose_country_fallback():
     query = ""
@@ -317,10 +354,12 @@ def choose_country_fallback():
             return tuple(matches[int(raw) - 1])
         query = raw
 
+
 def choose_country():
     if os.name == "nt":
         return choose_country_live()
     return choose_country_fallback()
+
 
 def load_history():
     try:
@@ -330,17 +369,47 @@ def load_history():
         return []
 
 
+def ask_count(country_name):
+    message = ""
+    while True:
+        header(f"Codes for {country_name}")
+        print(box_top())
+        print(box_line(f"How many codes? (1-{MAX_CODES})"))
+        print(box_line("Empty line + Enter: back"))
+        print(box_bottom())
+        if message:
+            print(f"{GREEN}{message}{RESET}")
+        raw = input(f"{GREEN}> {RESET}").strip()
+        if raw == "":
+            return None
+        if raw.isdecimal() and 1 <= int(raw) <= MAX_CODES:
+            return int(raw)
+        message = f"Enter a whole number between 1 and {MAX_CODES}."
+
+
 def generate():
     choice = choose_country()
     if choice is None:
         return
     name, country = choice
-    code = "".join(secrets.choice(CHARS) for _ in range(5))
-    link = URL.format(country=country, code=code)
+    count = ask_count(name)
+    if count is None:
+        return
+    codes = []
+    seen = set()
+    while len(codes) < count:
+        code = "".join(secrets.choice(CHARS) for _ in range(5))
+        if code not in seen:
+            seen.add(code)
+            codes.append(code)
+    links = [URL.format(country=country, code=code) for code in codes]
     with open(HISTORY_FILE, "a", encoding="utf-8") as file:
-        file.write(link + "\n")
-    header(f"Generated for {name}")
-    print(link)
+        file.write("\n".join(links) + "\n")
+    header(f"Generated {count} for {name}")
+    for number, link in enumerate(links[:MAX_SHOWN], 1):
+        print(f"{number}. {link}")
+    if count > MAX_SHOWN:
+        print(f"\n...and {count - MAX_SHOWN} more. All saved to history (option 2).")
     input("\nPress Enter to return to the menu...")
 
 
